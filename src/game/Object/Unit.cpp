@@ -7244,6 +7244,10 @@ void Unit::SetVehicleId(uint32 entry, uint32 overwriteNpcEntry)
     // dies on its next touch.
     if (m_vehicleInfo)
     {
+        // Riders boarded by a control-vehicle aura leave with their aura:
+        // unboarded first, the aura's removal in ~VehicleInfo would try to
+        // unboard them a second time.
+        RemoveSpellsCausingAura(SPELL_AURA_CONTROL_VEHICLE);
         m_vehicleInfo->UnBoardAll();
     }
 

@@ -699,6 +699,7 @@ class ObjectMgr
         void SetGraveYardLinkTeam(uint32 id, uint32 zoneId, Team team);
         void LoadGraveyardZones();
         GraveYardData const* FindGraveYardData(uint32 id, uint32 zone) const;
+        uint32 GetGraveYardZoneId(uint32 zoneId) const;
 
         AreaTrigger const* GetAreaTrigger(uint32 trigger) const
         {

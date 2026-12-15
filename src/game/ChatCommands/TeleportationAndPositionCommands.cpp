@@ -809,7 +809,8 @@ bool ChatHandler::HandleNearGraveCommand(char* args)
     }
 
     Player* player = m_session->GetPlayer();
-    uint32 zone_id = player->GetTerrain()->GetZoneId(player->Where().X(), player->Where().Y(), player->Where().Z());
+    // the zone the graveyards are linked to, as GetClosestGraveYard() uses it
+    uint32 zone_id = sObjectMgr.GetGraveYardZoneId(player->GetTerrain()->GetZoneId(player->Where().X(), player->Where().Y(), player->Where().Z()));
 
     WorldSafeLocsEntry const* graveyard = sObjectMgr.GetClosestGraveYard(player->Where().X(), player->Where().Y(), player->Where().Z(), player->GetMapId(), g_team);
 

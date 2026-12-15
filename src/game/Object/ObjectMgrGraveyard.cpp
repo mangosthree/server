@@ -146,6 +146,35 @@ void ObjectMgr::LoadGraveyardZones()
 }
 
 /**
+ * @brief Gets the zone that graveyards are linked to for a zone id.
+ *
+ * Graveyards are linked to top-level zones only (LoadGraveyardZones skips any
+ * other area), but GetZoneId() gives an area's direct parent. Where zones
+ * nest, as in Vashj'ir (Kelp'thar Forest, Shimmering Expanse, Abyssal Depths)
+ * and Stranglethorn Vale (Northern Stranglethorn, The Cape of Stranglethorn),
+ * that parent is itself inside a zone and has no graveyard of its own, so
+ * climb to the top-level zone.
+ *
+ * @param zoneId The zone id, as GetZoneId() returns it.
+ * @return The top-level zone id, or zoneId if it has no AreaTable entry.
+ */
+uint32 ObjectMgr::GetGraveYardZoneId(uint32 zoneId) const
+{
+    AreaTableEntry const* zoneEntry = GetAreaEntryByAreaID(zoneId);
+
+    // The bound only guards against a malformed AreaTable.dbc: real chains
+    // are three levels deep.
+    for (uint32 depth = 0;
+         zoneEntry && zoneEntry->ParentAreaID != 0 && depth < 8; ++depth)
+    {
+        zoneId = zoneEntry->ParentAreaID;
+        zoneEntry = GetAreaEntryByAreaID(zoneId);
+    }
+
+    return zoneId;
+}
+
+/**
  * @brief Gets the closest suitable graveyard for a location and faction.
  *
  * @param x The world x coordinate.
@@ -158,7 +187,7 @@ void ObjectMgr::LoadGraveyardZones()
 WorldSafeLocsEntry const* ObjectMgr::GetClosestGraveYard(float x, float y, float z, uint32 MapId, Team team)
 {
     // search for zone associated closest graveyard
-    uint32 zoneId = sTerrainMgr.GetZoneId(MapId, x, y, z);
+    uint32 zoneId = GetGraveYardZoneId(sTerrainMgr.GetZoneId(MapId, x, y, z));
 
     // Simulate std. algorithm:
     //   found some graveyard associated to (ghost_zone,ghost_map)

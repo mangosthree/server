@@ -334,6 +334,70 @@ void Player::_LoadActions(QueryResult* result)
 }
 
 /**
+ * @brief Tells whether a mount aura on the player can account for a mount
+ *        speed-mod spell.
+ *
+ * @param player The player.
+ * @param speedModSpell The speed-mod spell of a MountCapability.
+ * @return True if the spell is the speed-mod spell of a capability of the
+ *         mount type of one of the player's mount auras.
+ */
+static bool IsSpeedModOfCurrentMount(Player const* player, uint32 speedModSpell)
+{
+    Unit::AuraList const& mounts = player->GetAurasByType(SPELL_AURA_MOUNTED);
+    for (Unit::AuraList::const_iterator itr = mounts.begin(); itr != mounts.end(); ++itr)
+    {
+        MountTypeEntry const* mountType = sMountTypeStore.LookupEntry(uint32((*itr)->GetMiscBValue()));
+        if (!mountType)
+        {
+            continue;
+        }
+
+        for (uint32 i = 0; i < MAX_MOUNT_CAPABILITIES; ++i)
+        {
+            MountCapabilityEntry const* capability = sMountCapabilityStore.LookupEntry(mountType->Capability[i]);
+            if (capability && capability->SpeedModSpell == speedModSpell)
+            {
+                return true;
+            }
+        }
+    }
+
+    return false;
+}
+
+/**
+ * @brief Removes the mount speed-mod auras that no mount aura accounts for.
+ *
+ * Only Aura::HandleAuraMounted casts the speed-mod spell of a MountCapability,
+ * and the dismount removes it again. A dismount that once left it behind
+ * (getmangos.eu bug r1751) had it saved with the character, so it came back
+ * at every login and kept the mount speed without a mount. Called once the
+ * saved auras are loaded: a mount saved with the character has cast its own
+ * speed-mod spell by then.
+ *
+ * @param player The player whose auras were just loaded.
+ */
+static void RemoveOrphanMountSpeedAuras(Player* player)
+{
+    for (uint32 id = 0; id < sMountCapabilityStore.GetNumRows(); ++id)
+    {
+        MountCapabilityEntry const* capability = sMountCapabilityStore.LookupEntry(id);
+        if (!capability || !capability->SpeedModSpell || !player->HasAura(capability->SpeedModSpell))
+        {
+            continue;
+        }
+
+        if (!IsSpeedModOfCurrentMount(player, capability->SpeedModSpell))
+        {
+            DETAIL_LOG("Player %s: removed mount speed-mod aura %u left without its mount",
+                       player->GetName(), capability->SpeedModSpell);
+            player->RemoveAurasDueToSpell(capability->SpeedModSpell);
+        }
+    }
+}
+
+/**
  * @brief Loads saved auras from the database and restores their remaining durations.
  *
  * @param result The query result containing aura data.
@@ -451,6 +515,8 @@ void Player::_LoadAuras(QueryResult* result, uint32 timediff)
         while (result->NextRow());
         delete result;
     }
+
+    RemoveOrphanMountSpeedAuras(this);
 
     if (getClass() == CLASS_WARRIOR && !HasAuraType(SPELL_AURA_MOD_SHAPESHIFT))
     {

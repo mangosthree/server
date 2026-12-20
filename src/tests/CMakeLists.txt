@@ -37,6 +37,7 @@ set(SRC_GRP_TESTS
     TestHarness.h
     BigNumberTest.cpp
     Utf8Test.cpp
+    IdListTest.cpp
     ByteBufferTest.cpp
     LFGPacketsTest.cpp
     LFGEmpowermentTest.cpp

@@ -136,17 +136,25 @@ void Aura::HandleAuraMounted(bool apply, bool Real)
     {
         target->Unmount(true);
 
-        // Remove the per-capability speed-mod spell cast on apply. Look the
-        // capability up the same way the apply branch did — via the aura's
-        // EffectMiscValueB (mount type). Using a different field here meant
-        // the lookup returned null, RemoveAurasByCasterSpell was never called,
-        // SPELL_AURA_MOD_FLIGHT_SPEED_MOUNTED stayed on the player, and
-        // SetCanFly(false) never propagated to the client on dismount.
-        // Compare Spell.cpp:7924 and MovementHandler.cpp:259, which also
-        // feed GetMountCapability with EffectMiscValueB.
-        if (MountCapabilityEntry const* mountCapability = target->GetMountCapability(uint32(GetMiscBValue())))
+        // Remove the speed-mod spell of every capability of the mount type,
+        // not only the one GetMountCapability() returns now. The capability
+        // depends on the player's state (riding skill, known spells, map,
+        // area, swimming), which may have changed since the speed-mod spell
+        // was cast, and a mount loaded from the DB at login brings back the
+        // speed-mod aura saved at logout as well as the one cast for the
+        // capability picked while loading. A speed-mod aura left behind keeps
+        // the mount speed, flight speed and fly mode after the dismount.
+        if (MountTypeEntry const* mountType = sMountTypeStore.LookupEntry(uint32(GetMiscBValue())))
         {
-            target->RemoveAurasByCasterSpell(mountCapability->SpeedModSpell, target->GetObjectGuid());
+            for (uint32 i = 0; i < MAX_MOUNT_CAPABILITIES; ++i)
+            {
+                MountCapabilityEntry const* mountCapability =
+                    sMountCapabilityStore.LookupEntry(mountType->Capability[i]);
+                if (mountCapability)
+                {
+                    target->RemoveAurasByCasterSpell(mountCapability->SpeedModSpell, target->GetObjectGuid());
+                }
+            }
         }
 
         CreatureInfo const* ci = ObjectMgr::GetCreatureTemplate(m_modifier.m_miscvalue);
